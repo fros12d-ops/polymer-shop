@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>World of Polymer Shop</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg-color: #1c1c1e;
+            --card-bg: #2c2c2e;
+            --text-color: #ffffff;
+            --accent-color: #32d74b; /* Зеленый, как в боте */
+            --secondary-text: #8e8e93;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        .header {
+            padding: 15px;
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+            position: sticky;
+            top: 0;
+            background-color: var(--bg-color);
+            z-index: 10;
+            border-bottom: 1px solid #333;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr); /* 2 товара в ряд */
+            gap: 10px;
+            padding: 10px;
+            padding-bottom: 80px; /* Место под кнопку */
+        }
+
+        .product-card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+
+        .product-img {
+            width: 100%;
+            height: 120px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            background-color: #444; /* Заглушка, если нет фото */
+        }
+
+        .product-title {
+            font-size: 14px;
+            font-weight: 600;
+            text-align: center;
+            margin-bottom: 4px;
+        }
+
+        .product-price {
+            font-size: 14px;
+            color: var(--accent-color);
+            font-weight: bold;
+        }
+
+        .add-btn {
+            margin-top: 8px;
+            width: 100%;
+            padding: 8px;
+            background-color: #3a3a3c;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .add-btn.active {
+            background-color: var(--accent-color);
+            color: black;
+        }
+
+        /* Счетчик на кнопке */
+        .counter-container {
+            display: none; /* Скрыт по умолчанию */
+            width: 100%;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 8px;
+        }
+        
+        .counter-btn {
+            background: var(--accent-color);
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+            border: none;
+            color: black;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="header">World of Polymer</div>
+
+    <div class="container" id="productList">
+        </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Раскрыть на весь экран
+
+        // Твои товары (Позже сделаем, чтобы они брались из бота, пока жестко для теста)
+        const products = [
+            { id: 1, name: "Рик и Морти", price: 2500, img: "https://via.placeholder.com/150" },
+            { id: 2, name: "Кратос", price: 3000, img: "https://via.placeholder.com/150" },
+            { id: 3, name: "Человек-паук", price: 1800, img: "https://via.placeholder.com/150" },
+            { id: 4, name: "Йода (Малыш)", price: 1200, img: "https://via.placeholder.com/150" },
+            { id: 5, name: "Бэтмен", price: 2700, img: "https://via.placeholder.com/150" },
+            { id: 6, name: "Дарт Вейдер", price: 2900, img: "https://via.placeholder.com/150" }
+        ];
+
+        const cart = {}; // {id: quantity}
+
+        const list = document.getElementById('productList');
+
+        // Отрисовка товаров
+        products.forEach(p => {
+            const card = document.createElement('div');
+            card.className = 'product-card';
+            card.innerHTML = `
+                <img src="${p.img}" class="product-img" alt="${p.name}">
+                <div class="product-title">${p.name}</div>
+                <div class="product-price">${p.price} ₽</div>
+                <button class="add-btn" id="btn-${p.id}" onclick="addItem(${p.id})">Добавить</button>
+                <div class="counter-container" id="counter-${p.id}">
+                    <button class="counter-btn" onclick="decrement(${p.id})">-</button>
+                    <span id="count-${p.id}">0</span>
+                    <button class="counter-btn" onclick="increment(${p.id})">+</button>
+                </div>
+            `;
+            list.appendChild(card);
+        });
+
+        function addItem(id) {
+            document.getElementById(`btn-${id}`).style.display = 'none';
+            document.getElementById(`counter-${id}`).style.display = 'flex';
+            increment(id);
+        }
+
+        function increment(id) {
+            if (!cart[id]) cart[id] = 0;
+            cart[id]++;
+            updateUI(id);
+        }
+
+        function decrement(id) {
+            if (cart[id] > 0) cart[id]--;
+            if (cart[id] === 0) {
+                document.getElementById(`btn-${id}`).style.display = 'block';
+                document.getElementById(`counter-${id}`).style.display = 'none';
+                delete cart[id];
+            } else {
+                updateUI(id);
+            }
+            updateMainButton();
+        }
+
+        function updateUI(id) {
+            document.getElementById(`count-${id}`).innerText = cart[id];
+            updateMainButton();
+        }
+
+        function updateMainButton() {
+            let totalSum = 0;
+            let totalItems = 0;
+
+            for (const [id, qty] of Object.entries(cart)) {
+                const product = products.find(p => p.id == id);
+                if (product) {
+                    totalSum += product.price * qty;
+                    totalItems += qty;
+                }
+            }
+
+            if (totalItems > 0) {
+                tg.MainButton.setText(`Оформить заказ на ${totalSum} ₽`);
+                tg.MainButton.show();
+            } else {
+                tg.MainButton.hide();
+            }
+        }
+
+        // Отправка данных боту при нажатии главной кнопки
+        tg.MainButton.onClick(() => {
+            const data = JSON.stringify(cart);
+            tg.sendData(data); 
+        });
+
+    </script>
+</body>
+</html>
